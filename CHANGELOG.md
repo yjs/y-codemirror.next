@@ -10,6 +10,11 @@ listed on the [GitHub releases page](https://github.com/yjs/y-codemirror.next/re
 
 ## [Unreleased]
 
+### Added
+
+- The `yRemoteCaretPosition` facet changes the position at which a remote caret is rendered, e.g. to
+  keep the caret visible when the remote user is inside of a range that is hidden locally.
+
 ### Changed
 
 - **Breaking:** The `attributionManager` option of `yCollab` was replaced by `renderer`, following

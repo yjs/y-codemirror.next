@@ -8,6 +8,17 @@ import * as math from 'lib0/math'
 import * as Y from '@y/y'
 import { ySyncFacet } from './y-sync.js'
 
+/**
+ * Change the position at which the caret of a remote user is rendered. Each function receives the
+ * position that the previous one returned, starting with the head of the remote selection.
+ *
+ * CodeMirror doesn't draw a widget inside of a replaced range. An extension that hides content with
+ * `Decoration.replace` can use this facet to move the caret to the edge of the hidden range.
+ *
+ * @type {cmState.Facet<(view: cmView.EditorView, position: number) => number>}
+ */
+export const yRemoteCaretPosition = cmState.Facet.define()
+
 export const yRemoteSelectionsTheme = cmView.EditorView.baseTheme({
   '.cm-ySelection': {
   },
@@ -241,7 +252,7 @@ export class YRemoteSelectionsPluginValue {
      * @type {cmView.DecorationSet}
      */
     this.decorations = cmState.RangeSet.of([])
-    this._renderRemoteSelections(view.state)
+    this._renderRemoteSelections(view, view.state)
   }
 
   destroy () {
@@ -254,19 +265,24 @@ export class YRemoteSelectionsPluginValue {
    * The selection backgrounds are not rendered as decorations because mark- and line-decorations
    * affect the layout of the document. They are drawn by the selection layer instead.
    *
+   * @param {cmView.EditorView} view
    * @param {cmState.EditorState} state
    */
-  _renderRemoteSelections (state) {
+  _renderRemoteSelections (view, state) {
     this.remoteSelections = getRemoteSelections(this.conf, state.doc.length)
-    this.decorations = cmView.Decoration.set(this.remoteSelections.map(({ anchor, head, color, name }) => ({
-      from: head,
-      to: head,
-      value: cmView.Decoration.widget({
-        side: head - anchor > 0 ? -1 : 1, // the local cursor should be rendered outside the remote selection
-        block: false,
-        widget: new YRemoteCaretWidget(color, name)
-      })
-    })), true)
+    const caretPositions = state.facet(yRemoteCaretPosition)
+    this.decorations = cmView.Decoration.set(this.remoteSelections.map(({ anchor, head, color, name }) => {
+      const caret = caretPositions.reduce((position, getPosition) => getPosition(view, position), head)
+      return {
+        from: caret,
+        to: caret,
+        value: cmView.Decoration.widget({
+          side: head - anchor > 0 ? -1 : 1, // the local cursor should be rendered outside the remote selection
+          block: false,
+          widget: new YRemoteCaretWidget(color, name)
+        })
+      }
+    }), true)
   }
 
   /**
@@ -299,7 +315,7 @@ export class YRemoteSelectionsPluginValue {
     }
 
     // update decorations (remote selections)
-    this._renderRemoteSelections(update.state)
+    this._renderRemoteSelections(update.view, update.state)
   }
 }
 

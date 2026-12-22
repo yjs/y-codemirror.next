@@ -4,10 +4,10 @@ import * as cmState from '@codemirror/state' // eslint-disable-line
 
 import { YRange } from './y-range.js'
 import { ySync, ySyncFacet, YSyncConfig, ySyncAnnotation, yAttributionDecorations } from './y-sync.js'
-import { yRemoteSelections, yRemoteSelectionsTheme } from './y-remote-selections.js'
+import { yRemoteCaretPosition, yRemoteSelections, yRemoteSelectionsTheme } from './y-remote-selections.js'
 import { yUndoManager, yUndoManagerFacet, YUndoManagerConfig, undo, redo, yUndoManagerKeymap } from './y-undomanager.js'
 
-export { YRange, yRemoteSelections, yRemoteSelectionsTheme, ySync, ySyncFacet, YSyncConfig, ySyncAnnotation, yUndoManagerKeymap }
+export { YRange, yRemoteCaretPosition, yRemoteSelections, yRemoteSelectionsTheme, ySync, ySyncFacet, YSyncConfig, ySyncAnnotation, yUndoManagerKeymap }
 
 /**
  * @param {Y.Node<{text: true}>} ytext
