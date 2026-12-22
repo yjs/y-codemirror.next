@@ -5,13 +5,14 @@ import * as promise from 'lib0/promise'
 import * as error from 'lib0/error'
 import * as Y from '@y/y' // eslint-disable-line
 import { EditorView, basicSetup } from 'codemirror'
+import { Decoration } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
 import { Awareness, encodeAwarenessUpdate, applyAwarenessUpdate } from '@y/protocols/awareness'
 
 // @ts-expect-error @y/y 14.0.0-rc.28 doesn't ship the types of @y/y/testHelper (dist/tests/testHelper.d.ts is missing from the package)
 import { applyRandomTests } from '@y/y/testHelper'
 
-import { yCollab, yRemoteSelections } from '@y/codemirror'
+import { yCollab, yRemoteCaretPosition, yRemoteSelections } from '@y/codemirror'
 
 /**
  * @param {Y.Doc} ydoc
@@ -249,6 +250,56 @@ export const testRemoteSelections = async _tc => {
   t.compare(view.contentDOM.querySelectorAll('.cm-ySelectionCaret').length, 0)
 
   view.destroy()
+  awareness1.destroy()
+  awareness2.destroy()
+  ydoc1.destroy()
+  ydoc2.destroy()
+}
+
+/**
+ * CodeMirror doesn't draw a widget inside of a replaced range. The `yRemoteCaretPosition` facet
+ * allows to move the remote caret to a visible position.
+ *
+ * @param {t.TestCase} _tc
+ */
+export const testRemoteCaretPosition = _tc => {
+  const ydoc1 = new Y.Doc()
+  const ydoc2 = new Y.Doc()
+  const ytext = ydoc1.get()
+  ytext.insert(0, 'some **bold** text')
+  const awareness1 = new Awareness(ydoc1)
+  const awareness2 = new Awareness(ydoc2)
+  const cursor = Y.createRelativePositionFromTypeIndex(ytext, 6) // inside of the hidden "**"
+  awareness2.setLocalStateField('cursor', { anchor: cursor, head: cursor })
+  applyAwarenessUpdate(awareness1, encodeAwarenessUpdate(awareness2, [ydoc2.clientID]), 'remote')
+  /**
+   * @param {Array<import('@codemirror/state').Extension>} extensions
+   */
+  const createView = extensions => new EditorView({
+    state: EditorState.create({
+      doc: ytext.toString(),
+      extensions: [
+        EditorView.decorations.of(Decoration.set(Decoration.replace({}).range(5, 7))),
+        yCollab(ytext, awareness1, { undoManager: false }),
+        extensions
+      ]
+    })
+  })
+  const hidden = createView([])
+  t.compare(hidden.contentDOM.querySelectorAll('.cm-ySelectionCaret').length, 0)
+  const moved = createView([
+    yRemoteCaretPosition.of((_view, position) => position === 6 ? 7 : position),
+    yRemoteCaretPosition.of((_view, position) => position === 7 ? 5 : position)
+  ])
+  t.compare(moved.contentDOM.querySelectorAll('.cm-ySelectionCaret').length, 1)
+  const plugin = moved.plugin(yRemoteSelections)
+  if (plugin == null) error.unexpectedCase()
+  t.compare(plugin.decorations.iter().from, 5)
+  // the position of the remote selection itself doesn't change
+  t.compare(plugin.remoteSelections[0].head, 6)
+
+  hidden.destroy()
+  moved.destroy()
   awareness1.destroy()
   awareness2.destroy()
   ydoc1.destroy()
